@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumina Aesthetics &amp; MedSpa — Clinic Command OS</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314534B'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23FFFFFF' font-family='sans-serif' font-size='15' font-weight='700'%3EL%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a href="#viewStage" class="skip-link visually-hidden">Skip to main content</a>
+
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside id="appSidebar" class="sidebar" aria-label="Primary">
+      <div class="sidebar-header">
+        <div class="brand-lockup">
+          <div id="brandMonogram" class="brand-monogram" aria-hidden="true">LA</div>
+          <div class="brand-text">
+            <span id="brandName" class="brand-name">Lumina Aesthetics &amp; MedSpa</span>
+            <span id="brandBranch" class="brand-branch">Austin Flagship · Suite 402</span>
+          </div>
+        </div>
+        <button id="btnCollapseSidebar" class="icon-btn desktop-only-btn" type="button" title="Toggle sidebar (⌘B)" aria-label="Toggle sidebar" aria-expanded="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+          </svg>
+        </button>
+        <button id="btnCloseMobileNav" class="icon-btn mobile-only-btn" type="button" aria-label="Close navigation menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Workspace sections">
+        <div class="nav-group">
+          <div class="nav-group-label">Front Desk</div>
+
+          <button class="nav-item active" type="button" data-nav="overview" title="Overview" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+              <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+              <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+            </svg>
+            <span class="nav-label">Overview</span>
+          </button>
+
+          <button class="nav-item" type="button" data-nav="inbox" title="Inbox">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span class="nav-label">Inbox</span>
+            <span id="inboxBadge" class="nav-badge" hidden>0</span>
+          </button>
+
+          <button class="nav-item" type="button" data-nav="schedule" title="Schedule">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span class="nav-label">Schedule</span>
+          </button>
+
+          <button class="nav-item" type="button" data-nav="patients" title="Patients">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span class="nav-label">Patients</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Platform &amp; Sync</div>
+
+          <button class="nav-item" type="button" data-nav="portal" title="Booking Portal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span class="nav-label">Booking Portal</span>
+          </button>
+
+          <button class="nav-item" type="button" data-nav="ops" title="Ops &amp; Governance">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+            <span class="nav-label">Ops &amp; Governance</span>
+            <span id="opsStatusDot" class="nav-dot" title="2-Way Sync Healthy"></span>
+          </button>
+
+          <button class="nav-item" type="button" data-nav="settings" title="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="nav-label">Settings</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="staffProfileBtn" class="staff-card" type="button" data-go-view="settings" title="Manage operator profile and access settings">
+          <span id="staffAvatar" class="avatar av-sage" aria-hidden="true">EV</span>
+          <span class="staff-meta">
+            <span id="staffName" class="staff-name">Dr. Elena Vance, MD</span>
+            <span id="staffRole" class="staff-role"><span class="dot dot-ok" aria-hidden="true"></span>Owner · Online</span>
+          </span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btnMobileMenu" class="icon-btn bordered mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appSidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-title-group">
+            <h1 id="topbarTitle" class="topbar-title">Overview</h1>
+            <span id="topbarCrumb" class="topbar-crumb">Austin Flagship · SMS Lock ON</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="btnCmdPalette" class="cmd-trigger" type="button" aria-label="Open command palette">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>Jump or search...</span>
+            <span class="kbd">⌘K</span>
+          </button>
+
+          <button id="btnMobileCmd" class="icon-btn bordered mobile-only-btn" type="button" aria-label="Search or jump to view">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+
+          <button id="syncStatusPill" class="sync-pill" type="button" data-go-view="ops" title="Inspect 2-Way Calendar Sync &amp; 3-Tier Audit Log">
+            <span class="dot dot-ok" aria-hidden="true"></span>
+            <span>2-Way Sync Live</span>
+          </button>
+
+          <button class="btn btn-primary" type="button" data-open-quickbook>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>New Booking</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="viewStage" class="view-stage" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Tab Bar (< 768px) -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
+    <button class="mob-nav-btn active" type="button" data-mob-nav="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+        <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+        <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+        <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+      </svg>
+      <span>Overview</span>
+    </button>
+    <button class="mob-nav-btn" type="button" data-mob-nav="inbox">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+      </svg>
+      <span>Inbox</span>
+    </button>
+    <button class="mob-nav-btn" type="button" data-mob-nav="schedule">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+      <span>Schedule</span>
+    </button>
+    <button class="mob-nav-btn" type="button" data-mob-nav="patients">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+      </svg>
+      <span>Patients</span>
+    </button>
+    <button class="mob-nav-btn" type="button" data-mob-nav="portal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="2" y1="12" x2="22" y2="12"></line>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+      </svg>
+      <span>Portal</span>
+    </button>
+  </nav>
+
+  <!-- Scrim & Contextual Slide-Over Drawer -->
+  <div id="scrim" class="scrim"></div>
+
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true" inert>
+    <div class="drawer-head">
+      <div class="drawer-head-copy">
+        <h2 id="drawerTitle" class="card-title">Details</h2>
+        <p id="drawerSub" class="card-sub"></p>
+      </div>
+      <button class="icon-btn" type="button" data-close-drawer aria-label="Close drawer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+    <div id="drawerFoot" class="drawer-foot"></div>
+  </aside>
+
+  <!-- Global Command Palette (Native Dialog, Cmd+K) -->
+  <dialog id="cmdModal" class="cmd-modal" closedby="any" aria-label="Command palette">
+    <div class="cmd-input-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="cmd-icon" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <label for="cmdInput" class="visually-hidden">Search views, patients, or actions</label>
+      <input id="cmdInput" type="text" role="combobox" aria-expanded="true" aria-controls="cmdResults" aria-autocomplete="list" placeholder="Jump to view, patient, or quick action..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" />
+      <span class="kbd">ESC</span>
+    </div>
+    <div id="cmdResults" class="cmd-results" role="listbox" aria-label="Command results"></div>
+  </dialog>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="clinic-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
