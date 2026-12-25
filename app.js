@@ -69,6 +69,11 @@
     return num === 0 ? 'Complimentary' : '$' + num.toLocaleString('en-US');
   }
 
+  function fmtUsdMetric(val) {
+    var num = Number(val) || 0;
+    return '$' + num.toLocaleString('en-US');
+  }
+
   function nowTime() {
     return new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
@@ -1948,14 +1953,14 @@
         '<section class="kpi-grid" aria-label="Key performance metrics">' +
           '<article class="kpi-card">' +
             '<div class="kpi-top"><span class="kpi-label">Booked Revenue (' + esc(ui.overviewWindow === 'Today' ? 'Today' : '5-Day') + ')</span><span class="pill pill-ok tabular">' + utilPct + '% util</span></div>' +
-            '<div class="kpi-main"><span class="kpi-value">' + esc(fmtUsd(confirmedRev)) + '</span>' + barsHtml + '</div>' +
-            '<div class="kpi-foot"><span>' + confirmedCount + ' confirmed' + (softHoldRev ? ' · +' + fmtUsd(softHoldRev) + ' soft hold' : '') + '</span><span class="tabular">' + windowBookings.length + '/' + totalSlots + ' slots</span></div>' +
+            '<div class="kpi-main"><span class="kpi-value">' + esc(fmtUsdMetric(confirmedRev)) + '</span>' + barsHtml + '</div>' +
+            '<div class="kpi-foot"><span>' + confirmedCount + ' confirmed' + (softHoldRev ? ' · +' + fmtUsdMetric(softHoldRev) + ' soft hold' : '') + '</span><span class="tabular">' + windowBookings.length + '/' + totalSlots + ' slots</span></div>' +
           '</article>' +
 
           '<article class="kpi-card">' +
             '<div class="kpi-top"><span class="kpi-label">Recovered Revenue</span><span class="pill pill-accent">After-Hrs + Waitlist</span></div>' +
-            '<div class="kpi-main"><span class="kpi-value">' + esc(fmtUsd(recovered)) + '</span></div>' +
-            '<div class="kpi-foot"><span class="kpi-delta-ok">' + esc(fmtUsd(afterHoursRev)) + ' after-hrs · ' + esc(fmtUsd(waitlistRev)) + ' waitlist</span><span>$0 extra ad spend</span></div>' +
+            '<div class="kpi-main"><span class="kpi-value">' + esc(fmtUsdMetric(recovered)) + '</span></div>' +
+            '<div class="kpi-foot"><span class="kpi-delta-ok">' + esc(fmtUsdMetric(afterHoursRev)) + ' after-hrs · ' + esc(fmtUsdMetric(waitlistRev)) + ' waitlist</span><span>$0 extra ad spend</span></div>' +
           '</article>' +
 
           '<article class="kpi-card">' +
@@ -2622,6 +2627,37 @@
     return null;
   }
 
+  function buildPortalQrUrl(cfg) {
+    if (!window.location.origin || window.location.origin.indexOf('http') !== 0) {
+      return 'https://' + cfg.domain;
+    }
+    var fullUrl = new URL(window.location.href);
+    fullUrl.searchParams.set('view', 'portal');
+    fullUrl.hash = '';
+    var fullStr = fullUrl.toString();
+    if (utf8Bytes(fullStr).length <= 104) return fullStr;
+
+    var base = window.location.origin + window.location.pathname;
+    var compact = new URL(base);
+    compact.searchParams.set('view', 'portal');
+    if (BOOT_URL.whiteLabel) {
+      compact.searchParams.set('whiteLabel', '1');
+    }
+    var candidate = compact.toString();
+    if (utf8Bytes(candidate).length > 104) {
+      return base + '?view=portal';
+    }
+    if (BOOT_URL.clinic) {
+      var withClinic = new URL(candidate);
+      withClinic.searchParams.set('clinic', BOOT_URL.clinic);
+      var withClinicStr = withClinic.toString();
+      if (utf8Bytes(withClinicStr).length <= 104) {
+        return withClinicStr;
+      }
+    }
+    return candidate;
+  }
+
   function renderPortal() {
     var st = engine.state;
     var cfg = st.config;
@@ -2640,7 +2676,7 @@
       liveReachableUrl = portalUrl.toString();
     }
     var displayUrl = 'https://' + cfg.domain;
-    var qrStandeeSvg = generateRealQrSvg(liveReachableUrl, 176);
+    var qrStandeeSvg = generateRealQrSvg(buildPortalQrUrl(cfg), 176);
 
     var nextAvail = !openSlots.length ? findNextAvailableDate(selectedSvc.providerId) : null;
 
@@ -4020,9 +4056,7 @@
       return;
     }
     if (e.target.closest('[data-download-qr]')) {
-      var liveUrl = (window.location.origin && window.location.origin.indexOf('http') === 0)
-        ? window.location.origin + window.location.pathname + '?view=portal'
-        : 'https://' + engine.state.config.domain;
+      var liveUrl = buildPortalQrUrl(engine.state.config);
       var svg = buildPrintableStandeeSvg(engine.state.config, liveUrl);
       triggerDownload(engine.state.config.clinicName.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-qr-standee.svg', svg, 'image/svg+xml;charset=utf-8');
       showToast('Downloaded printable 4×6 Counter Standee SVG');
