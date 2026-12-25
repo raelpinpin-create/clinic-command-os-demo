@@ -10,7 +10,7 @@
   var STORAGE_KEY = 'clinic_command_os_v3_state';
   var SIDEBAR_KEY = 'clinic_command_os_v3_sidebar_collapsed';
   var CHANNEL_NAME = 'clinic_command_os_v3_sync';
-  var STATUS_FLOW = ['Pending', 'Confirmed', 'Checked In', 'Completed'];
+  var STATUS_FLOW = ['Pending', 'Confirmed'];
   var MAX_AUDIT_LOGS = 250;
 
   var C = window.CLINIC_CONFIG;
@@ -532,19 +532,22 @@
   function parseBootUrlConfig() {
     var params = new URLSearchParams(window.location.search);
     var wlRaw = (params.get('whiteLabel') || '').toLowerCase();
+    var devRaw = (params.get('dev') || '').toLowerCase();
+    var viewRaw = (params.get('view') || '').trim().toLowerCase();
     var accentRaw = (params.get('accent') || '').trim();
     var accentHex = /^#?[0-9a-fA-F]{6}$/.test(accentRaw)
       ? (accentRaw.charAt(0) === '#' ? accentRaw : '#' + accentRaw).toUpperCase()
       : null;
     return {
       whiteLabel: wlRaw === '1' || wlRaw === 'true',
+      dev: devRaw === '1' || devRaw === 'true' || viewRaw === 'ops',
       clinic: (params.get('clinic') || '').trim().slice(0, 80),
       branch: (params.get('branch') || '').trim().slice(0, 80),
       domain: (params.get('domain') || '').trim().replace(/^https?:\/\//, '').slice(0, 120),
       staff: (params.get('staff') || '').trim().slice(0, 80),
       brand: (params.get('brand') || '').trim().slice(0, 60),
       accent: accentHex,
-      view: (params.get('view') || '').trim().toLowerCase()
+      view: viewRaw
     };
   }
 
@@ -1009,17 +1012,9 @@
     if (idx < 0 || idx >= STATUS_FLOW.length - 1) return;
     var next = STATUS_FLOW[idx + 1];
     b.status = next;
-    // Keep confirmation state consistent when moving Pending -> Confirmed
-    if (next === 'Confirmed' && b.confirmStage === 'soft_hold') {
+    if (next === 'Confirmed' && b.confirmStage !== 'sms_confirmed') {
       b.confirmStage = 'sms_confirmed';
       b.holdExpiresMin = null;
-    }
-    if (next === 'Completed') {
-      var pt = this.getPatient(b.patientId);
-      if (pt) {
-        pt.attendance.completed += 1;
-        pt.lastVisitDaysAgo = 0;
-      }
     }
     this.pushLog({
       tier: 'TIER 2 · VERIFY',
@@ -1656,32 +1651,33 @@
     toastTimer = setTimeout(function () { dom.toast.hidden = true; }, 3200);
   }
 
-  // ---------- Shared Zero-Payment Lock & Status Badges ----------
+  // ---------- Shared Confirmation & Status Badges ----------
+  function displayStatusLabel(status) {
+    return status === 'Pending' ? 'Unconfirmed' : status;
+  }
+
   function lockBadgeHtml(b) {
     if (b.status === 'Cancelled' || b.status === 'No-Show') {
       return '<span class="pill pill-muted">Released</span>';
     }
     if (b.confirmStage === 'sms_confirmed') {
-      return '<span class="pill pill-ok">SMS Confirmed</span>';
+      return '<span class="pill pill-ok">Confirmed</span>';
     }
     if (b.confirmStage === 'sms_sent') {
-      return '<span class="pill pill-info">OTP OK · 24h SMS Sent</span>';
+      return '<span class="pill pill-info">Reminder Sent</span>';
     }
-    var hrs = formatHoldCountdown(b.holdExpiresMin);
-    return '<span class="pill pill-warn">Soft Hold · ' + esc(hrs) + '</span>';
+    return '<span class="pill pill-warn">Awaiting Reply</span>';
   }
 
   function statusBadgeHtml(status) {
     var map = {
       Confirmed:    { cls: 'pill-ok',    dot: 'dot-ok' },
       Pending:      { cls: 'pill-warn',  dot: 'dot-warn' },
-      'Checked In': { cls: 'pill-info',  dot: 'dot-info' },
-      Completed:    { cls: 'pill-muted', dot: 'dot-muted' },
       Cancelled:    { cls: 'pill-err',   dot: 'dot-err' },
       'No-Show':    { cls: 'pill-err',   dot: 'dot-err' }
     };
     var m = map[status] || map.Pending;
-    return '<span class="pill ' + m.cls + '"><span class="dot ' + m.dot + '" aria-hidden="true"></span>' + esc(status) + '</span>';
+    return '<span class="pill ' + m.cls + '"><span class="dot ' + m.dot + '" aria-hidden="true"></span>' + esc(displayStatusLabel(status)) + '</span>';
   }
 
   function nextStatusLabel(status) {
@@ -1715,25 +1711,29 @@
     dom.inboxBadge.textContent = String(escalations);
     dom.inboxBadge.hidden = escalations === 0;
 
+    var opsNavBtn = document.querySelector('[data-nav="ops"]');
+    if (opsNavBtn) opsNavBtn.hidden = !BOOT_URL.dev;
+
     if (dom.opsStatusDot) dom.opsStatusDot.classList.toggle('paused', killOn);
     if (dom.syncStatusPill) {
       dom.syncStatusPill.classList.toggle('paused', killOn);
+      dom.syncStatusPill.setAttribute('data-go-view', BOOT_URL.dev ? 'ops' : 'settings');
       dom.syncStatusPill.innerHTML = killOn
-        ? '<span class="dot dot-err" aria-hidden="true"></span><span>AI Paused (Kill-Switch)</span>'
-        : '<span class="dot dot-ok" aria-hidden="true"></span><span>2-Way Sync Live</span>';
+        ? '<span class="dot dot-err" aria-hidden="true"></span><span>AI Replies Paused</span>'
+        : '<span class="dot dot-ok" aria-hidden="true"></span><span>Google Sync Live</span>';
     }
 
     var titles = {
       overview: 'Overview',
-      inbox: 'Omnichannel Inbox',
-      schedule: 'Schedule & Resources',
-      patients: 'Patients & Packages',
-      portal: 'Booking Portal & QR',
+      inbox: 'Inbox',
+      schedule: 'Schedule & Waitlist',
+      patients: 'Clients & Packages',
+      portal: 'Booking Link',
       ops: 'Ops & Governance',
-      settings: 'Settings & Policy'
+      settings: 'Settings'
     };
     dom.topbarTitle.textContent = titles[ui.view] || 'Overview';
-    dom.topbarCrumb.textContent = DATES[0].weekday + ', ' + DATES[0].monthDay + ' · ' + cfg.branch + ' · SMS Lock ON';
+    dom.topbarCrumb.textContent = DATES[0].weekday + ', ' + DATES[0].monthDay + ' · ' + cfg.branch;
 
     dom.navItems.forEach(function (el) {
       var active = el.getAttribute('data-nav') === ui.view;
@@ -1756,8 +1756,8 @@
     var st = engine.state;
     var rows = st.bookings.filter(function (b) {
       if (ui.overviewWindow === 'Today' && b.date !== 'Today') return false;
-      if (ui.overviewFilter === 'Confirmed' && (b.status !== 'Confirmed' && b.status !== 'Checked In' && b.status !== 'Completed')) return false;
-      if (ui.overviewFilter === 'At Risk' && (b.confirmStage === 'sms_confirmed' || b.status === 'Cancelled' || b.status === 'No-Show' || b.status === 'Completed')) return false;
+      if (ui.overviewFilter === 'Confirmed' && b.status !== 'Confirmed') return false;
+      if (ui.overviewFilter === 'Unconfirmed' && (b.confirmStage === 'sms_confirmed' || b.status === 'Cancelled' || b.status === 'No-Show')) return false;
       if (ui.overviewSearch) {
         var q = ui.overviewSearch.toLowerCase();
         var pt = engine.getPatient(b.patientId);
@@ -1779,33 +1779,23 @@
 
   function buildOverviewRowsHtml(rows) {
     if (!rows.length) {
-      return '<tr><td colspan="5"><div class="empty-calm">No sessions match this filter. Click <strong>+ New Booking</strong> to schedule a slot.</div></td></tr>';
+      return '<tr><td colspan="5"><div class="empty-calm">No bookings match this filter. Click <strong>+ New Booking</strong> to add a slot.</div></td></tr>';
     }
     return rows.map(function (b) {
       var pt = engine.getPatient(b.patientId);
       var svc = engine.getService(b.serviceId);
       var prov = engine.getProvider(b.providerId);
-      var nextSt = nextStatusLabel(b.status);
       var pkgNote = pt && pt.pkg ? ' · Pkg ' + pt.pkg.used + '/' + pt.pkg.total : '';
-      var primaryBtn = '';
-      if (b.status === 'Pending') {
-        primaryBtn = '<button type="button" class="btn btn-xs btn-primary" data-stop-row data-nudge-booking="' + esc(b.id) + '">Send 24h SMS</button>';
-      } else if (nextSt) {
-        primaryBtn = '<button type="button" class="btn btn-xs btn-primary" data-stop-row data-advance-booking="' + esc(b.id) + '">' + esc(nextSt === 'Checked In' ? 'Check In' : nextSt) + '</button>';
-      }
+      var primaryBtn = b.status === 'Pending'
+        ? '<button type="button" class="btn btn-xs btn-primary" data-stop-row data-nudge-booking="' + esc(b.id) + '">Send Reminder</button>'
+        : '<button type="button" class="btn btn-xs" data-stop-row data-open-booking="' + esc(b.id) + '">Details</button>';
 
       return (
         '<tr class="clickable" tabindex="0" data-open-booking="' + esc(b.id) + '">' +
           '<td><div class="cell-stack"><span class="cell-primary tabular">' + esc(b.timeSlot) + '</span><span class="cell-secondary">' + esc(b.date + ' · ' + svc.duration) + '</span></div></td>' +
-          '<td><div class="patient-cell"><span class="avatar avatar-sm ' + esc(pt ? pt.avatarCls : 'av-sage') + '" aria-hidden="true">' + esc(initials(pt ? pt.name : 'PT')) + '</span><div class="cell-stack"><span class="cell-primary">' + esc(pt ? pt.name : 'Patient') + '</span><span class="cell-secondary">' + esc(b.code + pkgNote) + '</span></div></div></td>' +
+          '<td><div class="patient-cell"><span class="avatar avatar-sm ' + esc(pt ? pt.avatarCls : 'av-sage') + '" aria-hidden="true">' + esc(initials(pt ? pt.name : 'CL')) + '</span><div class="cell-stack"><span class="cell-primary">' + esc(pt ? pt.name : 'Client') + '</span><span class="cell-secondary">' + esc(b.code + pkgNote) + '</span></div></div></td>' +
           '<td><div class="cell-stack"><span class="cell-primary">' + esc(svc.name) + '</span><span class="cell-secondary">' + esc(prov.name + ' · ' + prov.resource + ' · ' + fmtUsd(svc.priceUsd)) + '</span></div></td>' +
-          '<td><div class="cell-stack" style="gap:4px;">' + lockBadgeHtml(b) +
-            '<div class="readiness-chips">' +
-              '<span class="r-chip ' + (b.otpVerified ? 'done' : 'warn') + '" aria-label="SMS OTP ' + (b.otpVerified ? 'verified' : 'pending') + '">' + (b.otpVerified ? '✓' : '!') + ' OTP</span>' +
-              '<span class="r-chip ' + (b.intakeDone ? 'done' : 'warn') + '" aria-label="Intake ' + (b.intakeDone ? 'done' : 'pending') + '">' + (b.intakeDone ? '✓' : '!') + ' Intake</span>' +
-              '<span class="r-chip ' + (b.consentDone ? 'done' : 'warn') + '" aria-label="Consent ' + (b.consentDone ? 'signed' : 'pending') + '">' + (b.consentDone ? '✓' : '!') + ' Consent</span>' +
-            '</div>' +
-          '</div></td>' +
+          '<td>' + lockBadgeHtml(b) + '</td>' +
           '<td><div class="row-actions" style="flex-wrap:wrap;">' +
             statusBadgeHtml(b.status) +
             primaryBtn +
@@ -1824,7 +1814,7 @@
     });
 
     var confirmedRev = 0;
-    var softHoldRev = 0;
+    var unconfirmedRev = 0;
     var afterHoursRev = 0;
     var waitlistRev = 0;
     var confirmedCount = 0;
@@ -1835,22 +1825,21 @@
       var svc = engine.getService(b.serviceId);
       var val = svc ? svc.priceUsd : 0;
       if (b.status === 'Pending') {
-        softHoldRev += val;
+        unconfirmedRev += val;
       } else {
         confirmedRev += val;
         confirmedCount += 1;
         if (b.afterHours) afterHoursRev += val;
         if (b.waitlistBackfilled) waitlistRev += val;
       }
-      if (b.otpVerified && b.confirmStage === 'sms_confirmed' && b.intakeDone) verifiedReadyCount += 1;
+      if (b.confirmStage === 'sms_confirmed') verifiedReadyCount += 1;
       if (b.confirmStage !== 'sms_confirmed' && (b.status === 'Pending' || b.status === 'Confirmed')) unconfirmedCount += 1;
     });
 
     var recovered = afterHoursRev + waitlistRev;
     var daysInWindow = ui.overviewWindow === 'Today' ? 1 : DATES.length;
     var totalSlots = st.providers.length * TIME_SLOTS.length * daysInWindow;
-    var utilPct = totalSlots ? Math.min(100, Math.round((windowBookings.length / totalSlots) * 100)) : 0;
-    var shieldPct = windowBookings.length ? Math.round((verifiedReadyCount / windowBookings.length) * 100) : 100;
+    var confirmedPct = windowBookings.length ? Math.round((verifiedReadyCount / windowBookings.length) * 100) : 100;
 
     var escalatedThreads = st.threads.filter(function (t) { return t.escalated; });
     var totalInquiries = st.metrics.aiHandledCount + escalatedThreads.length;
@@ -1872,7 +1861,7 @@
       return '<span class="kpi-bar' + (v > 0 ? ' filled' : '') + '" style="height:' + h + 'px;"></span>';
     }).join('') + '</div>';
 
-    // Deduplicated Needs Attention queue
+    // Needs Attention: real front-desk inbox escalations; HITL queue shown only in ?dev=1 mode
     var attentionItems = [];
     var seenThreads = {};
     escalatedThreads.forEach(function (th) {
@@ -1880,27 +1869,29 @@
       var pt = engine.getPatient(th.patientId);
       attentionItems.push(
         '<div class="attention-item">' +
-          '<div class="attention-head"><span class="cell-primary">' + esc(pt ? pt.name : 'Patient') + '</span><span class="pill pill-warn">Clinical Escalation</span></div>' +
-          '<p class="attention-desc">AI paused on ' + esc(th.channel) + ' (' + esc((th.escalationReasons || ['safety check']).join(', ')) + '). RN review requested.</p>' +
+          '<div class="attention-head"><span class="cell-primary">' + esc(pt ? pt.name : 'Client') + '</span><span class="pill pill-warn">Needs Reply</span></div>' +
+          '<p class="attention-desc">Auto-reply paused on ' + esc(th.channel) + '. Waiting for staff to answer directly.</p>' +
           '<div class="flex-row"><button type="button" class="btn btn-xs btn-primary" data-jump-thread="' + esc(th.id) + '">Open in Inbox ' + ICONS.arrowRight + '</button></div>' +
         '</div>'
       );
     });
-    st.approvals.forEach(function (ap) {
-      if (ap.linkedThreadId && seenThreads[ap.linkedThreadId]) return;
-      attentionItems.push(
-        '<div class="attention-item">' +
-          '<div class="attention-head"><span class="cell-primary">' + esc(ap.risk) + '</span><span class="pill pill-info">HITL Queue</span></div>' +
-          '<p class="attention-desc">' + esc(ap.title) + '</p>' +
-          '<div class="flex-row"><button type="button" class="btn btn-xs btn-primary" data-approve-hitl="' + esc(ap.id) + '"' + (!engine.isOwner() ? ' disabled title="Owner role required"' : '') + '>' + esc(ap.actionLabel) + '</button><button type="button" class="btn btn-xs" data-reject-hitl="' + esc(ap.id) + '"' + (!engine.isOwner() ? ' disabled' : '') + '>Dismiss</button></div>' +
-        '</div>'
-      );
-    });
+    if (BOOT_URL.dev) {
+      st.approvals.forEach(function (ap) {
+        if (ap.linkedThreadId && seenThreads[ap.linkedThreadId]) return;
+        attentionItems.push(
+          '<div class="attention-item">' +
+            '<div class="attention-head"><span class="cell-primary">' + esc(ap.risk) + '</span><span class="pill pill-info">HITL Queue</span></div>' +
+            '<p class="attention-desc">' + esc(ap.title) + '</p>' +
+            '<div class="flex-row"><button type="button" class="btn btn-xs btn-primary" data-approve-hitl="' + esc(ap.id) + '"' + (!engine.isOwner() ? ' disabled title="Owner role required"' : '') + '>' + esc(ap.actionLabel) + '</button><button type="button" class="btn btn-xs" data-reject-hitl="' + esc(ap.id) + '"' + (!engine.isOwner() ? ' disabled' : '') + '>Dismiss</button></div>' +
+          '</div>'
+        );
+      });
+    }
 
     var filteredRows = getOverviewFilteredRows();
     var allWinCount = st.bookings.filter(function (b) { return b.status !== 'Cancelled' && b.status !== 'No-Show' && (ui.overviewWindow === 'Today' ? b.date === 'Today' : true); }).length;
-    var confWinCount = st.bookings.filter(function (b) { return (b.status === 'Confirmed' || b.status === 'Checked In' || b.status === 'Completed') && (ui.overviewWindow === 'Today' ? b.date === 'Today' : true); }).length;
-    var riskWinCount = st.bookings.filter(function (b) { return b.confirmStage !== 'sms_confirmed' && (b.status === 'Pending' || b.status === 'Confirmed') && (ui.overviewWindow === 'Today' ? b.date === 'Today' : true); }).length;
+    var confWinCount = st.bookings.filter(function (b) { return b.status === 'Confirmed' && (ui.overviewWindow === 'Today' ? b.date === 'Today' : true); }).length;
+    var unconfWinCount = st.bookings.filter(function (b) { return b.confirmStage !== 'sms_confirmed' && (b.status === 'Pending' || b.status === 'Confirmed') && (ui.overviewWindow === 'Today' ? b.date === 'Today' : true); }).length;
 
     var compactFeedHtml = st.logs.slice(0, 4).map(function (log) {
       return (
@@ -1917,9 +1908,9 @@
       var svc = engine.getService(w.serviceId);
       return (
         '<div class="attention-item">' +
-          '<div class="attention-head"><span class="cell-primary">' + esc(pt ? pt.name : 'Patient') + '</span><span class="pill pill-accent tabular">' + esc(fmtUsd(svc.priceUsd)) + '</span></div>' +
+          '<div class="attention-head"><span class="cell-primary">' + esc(pt ? pt.name : 'Client') + '</span><span class="pill pill-accent tabular">' + esc(fmtUsd(svc.priceUsd)) + '</span></div>' +
           '<span class="cell-secondary">' + esc(svc.name + ' · ' + w.preferredWindow) + '</span>' +
-          '<div><button type="button" class="btn btn-xs btn-primary" data-backfill-wl="' + esc(w.id) + '">1-Tap SMS Fill</button></div>' +
+          '<div><button type="button" class="btn btn-xs btn-primary" data-backfill-wl="' + esc(w.id) + '">Offer Open Slot</button></div>' +
         '</div>'
       );
     }).join('');
@@ -1930,14 +1921,14 @@
           '<div class="ops-header-copy">' +
             '<h2>' + nowGreeting() + ', ' + esc(engine.activeActor().name) + '</h2>' +
             '<p class="ops-header-summary">' +
-              windowBookings.length + ' scheduled (' + ui.overviewWindow.toLowerCase() + ') · ' + confirmedCount + ' confirmed via SMS lock · ' +
-              (escalatedThreads.length ? escalatedThreads.length + ' RN escalation' + (escalatedThreads.length === 1 ? '' : 's') + ' open.' : 'Zero clinical escalations.') +
+              windowBookings.length + ' booked (' + ui.overviewWindow.toLowerCase() + ') · ' + confirmedCount + ' confirmed · ' +
+              (escalatedThreads.length ? escalatedThreads.length + ' needs staff reply.' : 'All chats handled cleanly.') +
             '</p>' +
           '</div>' +
           '<div class="ops-header-actions">' +
             '<button type="button" class="btn btn-sm" data-open-delay-drawer>' + ICONS.clock + ' Running Late (+15m)</button>' +
-            (unconfirmedCount > 0 ? '<button type="button" class="btn btn-sm" data-send-all-reminders>' + ICONS.bell + ' Send 24h Confirmations</button>' : '') +
-            '<button type="button" class="btn btn-sm btn-ghost" data-go-view="portal">Booking Portal ' + ICONS.arrowRight + '</button>' +
+            (unconfirmedCount > 0 ? '<button type="button" class="btn btn-sm" data-send-all-reminders>' + ICONS.bell + ' Send Reminders</button>' : '') +
+            '<button type="button" class="btn btn-sm btn-ghost" data-go-view="portal">Booking Link ' + ICONS.arrowRight + '</button>' +
           '</div>' +
           '<div class="ops-header-bg" aria-hidden="true"><img src="' + esc(cfg.heroImage) + '" alt="" /></div>' +
         '</section>' +
@@ -1952,9 +1943,9 @@
 
         '<section class="kpi-grid" aria-label="Key performance metrics">' +
           '<article class="kpi-card">' +
-            '<div class="kpi-top"><span class="kpi-label">Booked Revenue (' + esc(ui.overviewWindow === 'Today' ? 'Today' : '5-Day') + ')</span><span class="pill pill-ok tabular">' + utilPct + '% util</span></div>' +
+            '<div class="kpi-top"><span class="kpi-label">Booked Revenue (' + esc(ui.overviewWindow === 'Today' ? 'Today' : '5-Day') + ')</span><span class="pill pill-ok tabular">' + windowBookings.length + '/' + totalSlots + ' booked</span></div>' +
             '<div class="kpi-main"><span class="kpi-value">' + esc(fmtUsdMetric(confirmedRev)) + '</span>' + barsHtml + '</div>' +
-            '<div class="kpi-foot"><span>' + confirmedCount + ' confirmed' + (softHoldRev ? ' · +' + fmtUsdMetric(softHoldRev) + ' soft hold' : '') + '</span><span class="tabular">' + windowBookings.length + '/' + totalSlots + ' slots</span></div>' +
+            '<div class="kpi-foot"><span>' + confirmedCount + ' confirmed' + (unconfirmedRev ? ' · +' + fmtUsdMetric(unconfirmedRev) + ' unconfirmed' : '') + '</span><span class="tabular">' + esc(ui.overviewWindow === 'Today' ? 'Today' : '5 days') + '</span></div>' +
           '</article>' +
 
           '<article class="kpi-card">' +
@@ -1964,40 +1955,40 @@
           '</article>' +
 
           '<article class="kpi-card">' +
-            '<div class="kpi-top"><span class="kpi-label">No-Show Shield</span><span class="pill pill-accent">SMS Lock ON</span></div>' +
-            '<div class="kpi-main"><span class="kpi-value">' + shieldPct + '%</span></div>' +
-            '<div class="progress-track"><div class="progress-fill' + (shieldPct < 75 ? ' warn' : '') + '" style="width:' + shieldPct + '%"></div></div>' +
+            '<div class="kpi-top"><span class="kpi-label">Confirmed for Today</span><span class="pill pill-accent">Reminders ON</span></div>' +
+            '<div class="kpi-main"><span class="kpi-value">' + confirmedPct + '%</span></div>' +
+            '<div class="progress-track"><div class="progress-fill' + (confirmedPct < 75 ? ' warn' : '') + '" style="width:' + confirmedPct + '%"></div></div>' +
             '<div class="kpi-foot">' +
-              (unconfirmedCount > 0 ? '<button type="button" class="inline-link-btn" data-send-all-reminders>Run 24h SMS cadence (' + unconfirmedCount + ') &rarr;</button>' : '<span class="kpi-delta-ok">All slots verified</span>') +
-              '<span>&lt;6% target</span>' +
+              (unconfirmedCount > 0 ? '<button type="button" class="inline-link-btn" data-send-all-reminders>Send reminder (' + unconfirmedCount + ') &rarr;</button>' : '<span class="kpi-delta-ok">All clients confirmed</span>') +
+              '<span>Auto SMS</span>' +
             '</div>' +
           '</article>' +
 
           '<article class="kpi-card">' +
-            '<div class="kpi-top"><span class="kpi-label">Ad-to-Booked Rate</span><span class="mono" style="font-size:11px;color:var(--ink-tertiary);">' + st.metrics.avgReplySec + 's reply</span></div>' +
+            '<div class="kpi-top"><span class="kpi-label">Ad-to-Booked Rate</span><span class="mono" style="font-size:11px;color:var(--ink-tertiary);">' + st.metrics.avgReplySec + 's avg reply</span></div>' +
             '<div class="kpi-main"><span class="kpi-value">' + adConvPct + '%</span></div>' +
             '<div class="progress-track"><div class="progress-fill" style="width:' + adConvPct + '%"></div></div>' +
-            '<div class="kpi-foot"><span>' + aiPct + '% AI resolved</span><button type="button" class="inline-link-btn" data-go-view="inbox">' + escalatedThreads.length + ' RN escalation' + (escalatedThreads.length === 1 ? '' : 's') + '</button></div>' +
+            '<div class="kpi-foot"><span>' + aiPct + '% handled by AI</span><button type="button" class="inline-link-btn" data-go-view="inbox">' + escalatedThreads.length + ' needs staff reply</button></div>' +
           '</article>' +
         '</section>' +
 
         '<section class="overview-grid">' +
           '<div class="card">' +
             '<div class="card-header">' +
-              '<div><h3 class="card-title">Chair Flow &amp; Reservation Locks</h3><p class="card-sub">Click any row to inspect SMS verification, reschedule, or release to waitlist.</p></div>' +
+              '<div><h3 class="card-title">' + esc(ui.overviewWindow === 'Today' ? "Today's Bookings" : 'Upcoming Bookings') + '</h3><p class="card-sub">Click any booking to send a reminder, reschedule, or fill from waitlist.</p></div>' +
               '<div class="flex-row">' +
-                '<div class="segmented" role="group" aria-label="Filter sessions">' +
+                '<div class="segmented" role="group" aria-label="Filter bookings">' +
                   '<button type="button" class="seg-btn' + (ui.overviewFilter === 'All' ? ' active' : '') + '" data-ov-filter="All">All (' + allWinCount + ')</button>' +
                   '<button type="button" class="seg-btn' + (ui.overviewFilter === 'Confirmed' ? ' active' : '') + '" data-ov-filter="Confirmed">Confirmed (' + confWinCount + ')</button>' +
-                  '<button type="button" class="seg-btn' + (ui.overviewFilter === 'At Risk' ? ' active' : '') + '" data-ov-filter="At Risk">At Risk (' + riskWinCount + ')</button>' +
+                  '<button type="button" class="seg-btn' + (ui.overviewFilter === 'Unconfirmed' ? ' active' : '') + '" data-ov-filter="Unconfirmed">Unconfirmed (' + unconfWinCount + ')</button>' +
                 '</div>' +
-                '<label for="ovSearch" class="visually-hidden">Filter sessions</label>' +
-                '<input id="ovSearch" type="search" class="input input-sm" style="width:170px;" placeholder="Filter sessions..." value="' + esc(ui.overviewSearch) + '" />' +
+                '<label for="ovSearch" class="visually-hidden">Search bookings</label>' +
+                '<input id="ovSearch" type="search" class="input input-sm" style="width:170px;" placeholder="Search bookings..." value="' + esc(ui.overviewSearch) + '" />' +
               '</div>' +
             '</div>' +
-            '<div class="table-scroll" tabindex="0" role="region" aria-label="Upcoming sessions table">' +
+            '<div class="table-scroll" tabindex="0" role="region" aria-label="Upcoming bookings table">' +
               '<table class="data-table overview-table">' +
-                '<thead><tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col">Treatment &amp; Room</th><th scope="col">Lock &amp; Readiness</th><th scope="col" style="text-align:right;">Status &amp; Action</th></tr></thead>' +
+                '<thead><tr><th scope="col">Time</th><th scope="col">Client</th><th scope="col">Treatment &amp; Room</th><th scope="col">Confirmation</th><th scope="col" style="text-align:right;">Status &amp; Action</th></tr></thead>' +
                 '<tbody id="ovTableBody">' + buildOverviewRowsHtml(filteredRows) + '</tbody>' +
               '</table>' +
             '</div>' +
@@ -2006,16 +1997,18 @@
           '<aside class="pulse-stack">' +
             '<div class="card">' +
               '<div class="card-header"><h3 class="card-title">Needs Attention</h3><span class="pill ' + (attentionItems.length ? 'pill-warn' : 'pill-ok') + '">' + attentionItems.length + ' open</span></div>' +
-              '<div class="attention-list">' + (attentionItems.length ? attentionItems.join('') : '<div class="empty-calm">All clear — AI operating within policy guardrails.</div>') + '</div>' +
+              '<div class="attention-list">' + (attentionItems.length ? attentionItems.join('') : '<div class="empty-calm">All clear — nothing waiting on staff.</div>') + '</div>' +
             '</div>' +
             '<div class="card">' +
               '<div class="card-header"><h3 class="card-title">Waitlist Quick-Fill</h3><button type="button" class="inline-link-btn" data-go-view="schedule">View all (' + st.waitlist.length + ') &rarr;</button></div>' +
               '<div class="attention-list">' + (quickWaitlistHtml || '<div class="empty-calm">Waitlist queue is empty.</div>') + '</div>' +
             '</div>' +
-            '<div class="card">' +
-              '<div class="card-header"><h3 class="card-title">Verified Sync Stream</h3><button type="button" class="inline-link-btn" data-go-view="ops">Audit log &rarr;</button></div>' +
-              '<div class="compact-feed">' + compactFeedHtml + '</div>' +
-            '</div>' +
+            (BOOT_URL.dev
+              ? '<div class="card">' +
+                  '<div class="card-header"><h3 class="card-title">Verified Sync Stream</h3><button type="button" class="inline-link-btn" data-go-view="ops">Audit log &rarr;</button></div>' +
+                  '<div class="compact-feed">' + compactFeedHtml + '</div>' +
+                '</div>'
+              : '') +
           '</aside>' +
         '</section>' +
       '</div>'
@@ -2357,8 +2350,8 @@
             var stCls = 'st-' + b.status.toLowerCase().replace(/\s+/g, '-');
             var dim = ui.scheduleAtRiskOnly && !isRisk;
             var lockLine = b.confirmStage === 'sms_confirmed'
-              ? '<div class="cal-event-lock">✓ OTP · ✓ 24h SMS' + (b.intakeDone ? ' · ✓ Intake' : '') + '</div>'
-              : '<div class="cal-event-lock warn">' + (b.confirmStage === 'soft_hold' ? 'Hold expires ' + esc(formatHoldCountdown(b.holdExpiresMin)) : '24h SMS Sent · Awaiting') + '</div>';
+              ? '<div class="cal-event-lock">✓ Confirmed</div>'
+              : '<div class="cal-event-lock warn">' + (b.confirmStage === 'soft_hold' ? 'Awaiting Reply' : 'Reminder Sent') + '</div>';
             cells.push(
               '<div class="cal-slot-cell' + (isNow ? ' is-now-row' : '') + '">' +
                 '<button type="button" class="cal-event ' + stCls + (isRisk ? ' at-risk' : '') + (dim ? ' dimmed' : '') + '" data-open-booking="' + esc(b.id) + '">' +
@@ -2815,29 +2808,13 @@
 
           otpSectionHtml +
 
-          '<div>' +
-            '<div class="portal-step-label">4. Pre-Visit Readiness Check</div>' +
-            '<div class="readiness-check-list">' +
-              selectedSvc.readinessChecks.map(function (chk) {
-                var checked = Boolean(ui.portalReadiness[chk.id]);
-                return '<label class="check-row"><input type="checkbox" data-portal-readiness="' + esc(chk.id) + '"' + (checked ? ' checked' : '') + ' /><span>' + esc(chk.label) + '</span></label>';
-              }).join('') +
-              '<label class="check-row" style="color:var(--status-warn-fg);font-weight:500;">' +
-                '<input type="checkbox" id="portalSafetyFlag"' + (ui.portalSafetyFlag ? ' checked' : '') + ' />' +
-                '<span>I need an RN / MD clinical pre-screen before locking this room</span>' +
-              '</label>' +
-            '</div>' +
-          '</div>' +
-
           '<div style="display:grid;gap:7px;">' +
             '<label class="check-row"><input id="portalConsent" type="checkbox"' + (ui.portalPrivacyConsent ? ' checked' : '') + ' /><span>I agree to the clinic privacy notice and 2-way SMS appointment reminders (no sensitive medical records stored here).</span></label>' +
-            '<label class="check-row"><input id="portalPolicyAck" type="checkbox"' + (ui.portalPolicyConsent ? ' checked' : '') + ' /><span>I acknowledge the <strong>' + st.reservationPolicy.freeRescheduleHours + '-hour free reschedule / release policy</strong> so another patient can claim the room if plans change.</span></label>' +
+            '<label class="check-row"><input id="portalPolicyAck" type="checkbox"' + (ui.portalPolicyConsent ? ' checked' : '') + ' /><span>I acknowledge the <strong>' + st.reservationPolicy.freeRescheduleHours + '-hour free reschedule / release policy</strong> so another client can claim the room if plans change.</span></label>' +
           '</div>' +
 
           '<div id="portalErr" role="alert" style="display:none;color:var(--status-err-fg);font-size:12px;font-weight:500;"></div>' +
-          '<button type="submit" class="btn btn-primary" style="width:100%;height:40px;font-size:13px;">' +
-            (ui.portalSafetyFlag ? 'Request RN Pre-Screen (No Charge)' : 'Confirm Reservation') +
-          '</button>' +
+          '<button type="submit" class="btn btn-primary" style="width:100%;height:40px;font-size:13px;">Confirm Reservation</button>' +
         '</form>';
     }
 
@@ -3301,36 +3278,29 @@
       var nextSt = nextStatusLabel(b.status);
       var isTerminal = b.status === 'Cancelled' || b.status === 'No-Show';
 
-      dom.drawerTitle.textContent = b.code + ' · ' + (pt ? pt.name : 'Patient');
+      dom.drawerTitle.textContent = b.code + ' · ' + (pt ? pt.name : 'Client');
       dom.drawerSub.textContent = svc.name + ' (' + fmtUsd(svc.priceUsd) + ' · payable in-clinic)';
       dom.drawerBody.innerHTML =
         (isTerminal
-          ? '<div class="role-locked-note" style="background:var(--status-err-bg);border-color:var(--status-err-border);color:var(--status-err-fg);">This appointment is marked <strong>' + esc(b.status) + '</strong> — room released from active grid.</div>'
+          ? '<div class="role-locked-note" style="background:var(--status-err-bg);border-color:var(--status-err-border);color:var(--status-err-fg);">This booking is marked <strong>' + esc(displayStatusLabel(b.status)) + '</strong> — room opened for waitlist.</div>'
           : '<div class="stepper">' +
               STATUS_FLOW.map(function (step, i) {
                 var cls = i < curIdx ? 'done' : (i === curIdx ? 'current' : '');
-                return '<div class="step-node ' + cls + '">' + esc(step) + '</div>';
+                return '<div class="step-node ' + cls + '">' + esc(displayStatusLabel(step)) + '</div>';
               }).join('') +
             '</div>') +
         '<div class="card card-body form-stack" style="gap:8px;font-size:13px;">' +
           '<div class="flex-between"><span class="cell-secondary">Schedule</span><strong>' + esc(b.date + ' · ' + b.timeSlot) + '</strong></div>' +
           '<div class="flex-between"><span class="cell-secondary">Provider &amp; Room</span><strong>' + esc(prov.name + ' · ' + prov.resource) + '</strong></div>' +
-          '<div class="flex-between"><span class="cell-secondary">Source</span><strong>' + esc(b.source) + '</strong></div>' +
-          '<div class="flex-between"><span class="cell-secondary">Reservation Lock</span>' + lockBadgeHtml(b) + '</div>' +
-          (b.otpRef ? '<div class="flex-between"><span class="cell-secondary">SMS OTP Ref</span><span class="mono">' + esc(b.otpRef) + '</span></div>' : '') +
-          '<div class="flex-between"><span class="cell-secondary">Readiness</span><div class="readiness-chips">' +
-            '<span class="r-chip ' + (b.otpVerified ? 'done' : 'warn') + '">' + (b.otpVerified ? '✓' : '!') + ' OTP</span>' +
-            '<span class="r-chip ' + (b.intakeDone ? 'done' : 'warn') + '">' + (b.intakeDone ? '✓' : '!') + ' Intake</span>' +
-            '<span class="r-chip ' + (b.consentDone ? 'done' : 'warn') + '">' + (b.consentDone ? '✓' : '!') + ' Consent</span>' +
-          '</div></div>' +
+          '<div class="flex-between"><span class="cell-secondary">Booked Via</span><strong>' + esc(b.source) + '</strong></div>' +
+          '<div class="flex-between"><span class="cell-secondary">Confirmation</span>' + lockBadgeHtml(b) + '</div>' +
         '</div>' +
         (!isTerminal && b.confirmStage !== 'sms_confirmed'
           ? '<div class="policy-callout">' +
-              '<strong style="font-size:12.5px;color:var(--accent-primary);">SMS Confirmation Actions</strong>' +
-              '<span style="font-size:12px;color:var(--ink-secondary);">' + (b.nudgeCount ? 'Last SMS nudge sent ' + esc(b.lastNudgeAt) + ' (#' + b.nudgeCount + ').' : 'No SMS confirmation nudge sent yet.') + '</span>' +
+              '<strong style="font-size:12.5px;color:var(--accent-primary);">Reminder</strong>' +
+              '<span style="font-size:12px;color:var(--ink-secondary);">' + (b.nudgeCount ? 'Last reminder sent ' + esc(b.lastNudgeAt) + ' (#' + b.nudgeCount + ').' : 'No reminder sent yet.') + '</span>' +
               '<div class="flex-row">' +
-                '<button type="button" class="btn btn-xs btn-primary" data-nudge-booking="' + esc(b.id) + '">Send Confirmation Nudge</button>' +
-                '<button type="button" class="btn btn-xs" data-confirm-sms="' + esc(b.id) + '">Mark SMS Confirmed ("1")</button>' +
+                '<button type="button" class="btn btn-xs btn-primary" data-nudge-booking="' + esc(b.id) + '">Send Reminder</button>' +
               '</div>' +
             '</div>'
           : '') +
@@ -3351,7 +3321,7 @@
           : '') +
         (pt
           ? '<div class="card card-body form-stack" style="gap:8px;">' +
-              '<div class="context-title">Patient &amp; Reliability</div>' +
+              '<div class="context-title">Client &amp; Reliability</div>' +
               '<div class="patient-cell"><span class="avatar avatar-md ' + esc(pt.avatarCls) + '" aria-hidden="true">' + esc(initials(pt.name)) + '</span><div class="cell-stack"><span class="cell-primary">' + esc(pt.name) + '</span><span class="cell-secondary">' + esc(pt.phone) + '</span></div></div>' +
               '<div class="flex-row">' +
                 '<span class="pill ' + (b.consentDone ? 'pill-ok' : 'pill-warn') + '">' + (b.consentDone ? '✓ Privacy Signed' : '! Pending Consent') + '</span>' +
@@ -3362,12 +3332,12 @@
           : '');
 
       dom.drawerFoot.innerHTML =
-        (!isTerminal && b.status !== 'Completed'
-          ? '<button type="button" class="btn btn-sm btn-danger-outline" data-drawer-cancel="' + esc(b.id) + '">Release to Waitlist</button>' +
-            (b.status !== 'Pending' ? '<button type="button" class="btn btn-sm" data-mark-noshow="' + esc(b.id) + '">Mark No-Show</button>' : '')
+        (!isTerminal
+          ? '<button type="button" class="btn btn-sm btn-danger-outline" data-drawer-cancel="' + esc(b.id) + '">Cancel &amp; Fill Waitlist</button>' +
+            (b.status === 'Confirmed' ? '<button type="button" class="btn btn-sm" data-mark-noshow="' + esc(b.id) + '">Mark No-Show</button>' : '')
           : '') +
         (nextSt
-          ? '<button type="button" class="btn btn-sm btn-primary" data-advance-booking="' + esc(b.id) + '">Mark ' + esc(nextSt) + '</button>'
+          ? '<button type="button" class="btn btn-sm btn-primary" data-advance-booking="' + esc(b.id) + '">Confirm Slot</button>'
           : '<button type="button" class="btn btn-sm" data-close-drawer>Close</button>');
       return;
     }
@@ -3614,19 +3584,21 @@
   function getCmdActions() {
     var q = ui.cmdQuery.toLowerCase().trim();
     var actions = [
-      { label: 'Overview Dashboard', hint: 'View', run: function () { navigate('overview'); } },
-      { label: 'Omnichannel Inbox', hint: 'View', run: function () { navigate('inbox'); } },
+      { label: 'Overview', hint: 'View', run: function () { navigate('overview'); } },
+      { label: 'Inbox', hint: 'View', run: function () { navigate('inbox'); } },
       { label: 'Schedule & Waitlist', hint: 'View', run: function () { navigate('schedule'); } },
-      { label: 'Patients & Packages', hint: 'View', run: function () { navigate('patients'); } },
-      { label: 'Booking Portal & QR', hint: 'View', run: function () { navigate('portal'); } },
-      { label: 'Ops & Governance', hint: 'View', run: function () { navigate('ops'); } },
-      { label: 'Settings & Policy', hint: 'View', run: function () { navigate('settings'); } },
-      { label: 'New Appointment (Quick Book)', hint: 'Action', run: function () { openDrawer({ type: 'quickbook' }); } },
-      { label: 'Add Patient', hint: 'Action', run: function () { openDrawer({ type: 'addpatient' }); } },
-      { label: 'Send 24h SMS Confirmations', hint: 'Action', run: function () { engine.sendAllConfirmations(); } },
-      { label: 'Run 3-Tier Live Verification Audit', hint: 'Ops', run: function () { engine.runLiveVerificationCheck(); navigate('ops'); } },
+      { label: 'Clients & Packages', hint: 'View', run: function () { navigate('patients'); } },
+      { label: 'Booking Link', hint: 'View', run: function () { navigate('portal'); } },
+      { label: 'Settings', hint: 'View', run: function () { navigate('settings'); } },
+      { label: 'New Booking', hint: 'Action', run: function () { openDrawer({ type: 'quickbook' }); } },
+      { label: 'Add Client', hint: 'Action', run: function () { openDrawer({ type: 'addpatient' }); } },
+      { label: 'Send Reminders', hint: 'Action', run: function () { engine.sendAllConfirmations(); } },
       { label: 'Broadcast Running-Late ETA (SMS)', hint: 'Action', run: function () { openDrawer({ type: 'delay' }); } }
     ];
+    if (BOOT_URL.dev) {
+      actions.push({ label: 'Ops & Governance', hint: 'Dev', run: function () { navigate('ops'); } });
+      actions.push({ label: 'Run 3-Tier Live Verification Audit', hint: 'Dev', run: function () { engine.runLiveVerificationCheck(); navigate('ops'); } });
+    }
 
     engine.state.patients.forEach(function (pt) {
       actions.push({ label: 'Patient: ' + pt.name, hint: pt.phone, run: function () { openDrawer({ type: 'patient', id: pt.id }); } });
@@ -4164,11 +4136,6 @@
       if (pv) pv.textContent = '"Hi there, our team is running ~' + e.target.value + 'm behind schedule. We\'ll text you the moment your suite is ready — thanks for your patience!"';
       return;
     }
-    if (e.target.matches('[data-portal-readiness]')) {
-      ui.portalReadiness[e.target.getAttribute('data-portal-readiness')] = e.target.checked;
-      return;
-    }
-    if (e.target.id === 'portalSafetyFlag') { ui.portalSafetyFlag = e.target.checked; renderApp(); return; }
     if (e.target.id === 'portalConsent') { ui.portalPrivacyConsent = e.target.checked; return; }
     if (e.target.id === 'portalPolicyAck') { ui.portalPolicyConsent = e.target.checked; }
   });
@@ -4331,58 +4298,6 @@
       if (phone.replace(/\D/g, '').length < 7) { showErr('Please enter a valid US mobile phone number.', 'portalContact'); return; }
       if (!ui.portalPrivacyConsent || !ui.portalPolicyConsent) { showErr('Please check both consent and reschedule policy acknowledgments to continue.', 'portalConsent'); return; }
       errEl.style.display = 'none';
-
-      // Clinical Pre-Screen Flag -> Route to RN instead of blindly booking laser room!
-      if (ui.portalSafetyFlag) {
-        var ptFlag = engine.ensurePatient({ name: name, phone: phone, consent: true, smsOptIn: true, consentSource: 'Booking Portal' });
-        var thNew = {
-          id: makeId('th'),
-          patientId: ptFlag.id,
-          channel: 'Web Portal',
-          channelCode: 'SM',
-          mode: 'human',
-          escalated: true,
-          escalationReasons: ['patient-requested RN pre-screen'],
-          assignedClinician: 'Claire Dizon, RN',
-          waitMinutes: 1,
-          unread: 1,
-          updated: 'Just now',
-          messages: [
-            { id: makeId('m'), role: 'inbound', time: nowShort(), text: 'Requested RN/MD clinical pre-screen prior to booking ' + svc.name + ' (' + ui.portalDate + ' ' + (ui.portalTime || '') + ').' },
-            { id: makeId('m'), role: 'outbound-ai', time: nowShort(), meta: 'Clinical Safety Guardrail · Routed to RN', text: 'Received! Claire Dizon, RN will text you shortly to confirm eligibility before locking the treatment room. Zero charge today.' }
-          ]
-        };
-        engine.state.threads.unshift(thNew);
-        engine.state.approvals.unshift({
-          id: makeId('ap'),
-          title: 'Pre-Booking RN Screen — ' + ptFlag.name,
-          detail: 'Patient flagged RN clearance request before locking ' + svc.name + '.',
-          risk: 'Clinical Guardrail',
-          toolName: 'clinical.escalate_rn_review',
-          requester: 'Booking Portal',
-          queuedAt: nowShort(),
-          linkedThreadId: thNew.id,
-          linkedBookingId: null,
-          actionLabel: 'Approve RN Sign-Off',
-          proposedPayload: { patient_masked: maskName(ptFlag.name), service: svc.name }
-        });
-        engine.pushLog({ tier: 'GUARDRAIL · RN', toolName: 'clinical.prescreen_request', status: 'PAUSED', action: 'Pre-Booking RN Screen Routed — ' + maskName(name), target: 'Held room lock until clinical review completes', payload: { service: svc.name }, latencyMs: 78 });
-        ui.portalReceipt = {
-          code: 'PRE-' + Math.floor(1000 + Math.random() * 9000),
-          patientName: name,
-          serviceName: svc.name + ' (RN Pre-Screen)',
-          duration: svc.duration,
-          priceUsd: svc.priceUsd,
-          providerName: 'Claire Dizon, RN',
-          resource: 'Clinical Review Queue',
-          date: ui.portalDate,
-          timeSlot: ui.portalTime || 'Pending Review',
-          otpVerified: ui.portalOtpVerified,
-          released: false
-        };
-        engine.commit('Routed RN pre-screen request to Inbox & Ops');
-        return;
-      }
 
       if (engine.state.reservationPolicy.requireSmsOtp && !ui.portalOtpVerified) {
         showErr('Please verify your mobile number via the 6-digit SMS code first.');

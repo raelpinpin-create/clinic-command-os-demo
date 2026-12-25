@@ -17,27 +17,28 @@ Drop these query parameters onto the live URL to preview any clinic or agency br
 | **Default Overview** | [`/?whiteLabel=1`](https://raelpinpin-create.github.io/clinic-command-os-demo/?whiteLabel=1) |
 | **Custom Clinic & Accent** | [`/?whiteLabel=1&clinic=Vela+MedSpa&branch=Miami+Brickell&staff=Dr.+Sofia+Lin&accent=1E3A5F`](https://raelpinpin-create.github.io/clinic-command-os-demo/?whiteLabel=1&clinic=Vela+MedSpa&branch=Miami+Brickell&staff=Dr.+Sofia+Lin&accent=1E3A5F) |
 | **Patient Booking Portal & QR** | [`/?whiteLabel=1&view=portal`](https://raelpinpin-create.github.io/clinic-command-os-demo/?whiteLabel=1&view=portal) |
-| **Ops, RBAC & Audit Log** | [`/?whiteLabel=1&view=ops`](https://raelpinpin-create.github.io/clinic-command-os-demo/?whiteLabel=1&view=ops) |
+| **Ops, RBAC & Audit Log (Agency Tech Proof)** | [`/?dev=1&view=ops`](https://raelpinpin-create.github.io/clinic-command-os-demo/?dev=1&view=ops) |
 
 ### Supported Query Parameters
 - `whiteLabel=1` (or `true`) — swaps the browser tab label to `Operations Hub` (or your custom `brand` value)
+- `dev=1` (or `true`) — shows the technical **Ops & Governance** view (RBAC matrix, HITL queue, 3-tier audit log, replay tests) hidden from the default clinic-facing sidebar
 - `clinic` — clinic display name (also scopes `localStorage` and derives `tenantId` & booking domain if omitted)
 - `branch` — branch or suite subtitle
 - `domain` — custom booking portal domain shown in the portal chip
 - `staff` — operator / medical director display name
 - `brand` — custom product title shown in the browser tab
 - `accent` — 6-digit hex brand accent color (e.g. `1E3A5F` or `#1E3A5F`)
-- `view` — deep-link tab (`overview`, `inbox`, `schedule`, `patients`, `portal`, `ops`, `settings`)
+- `view` — deep-link tab (`overview`, `inbox`, `schedule`, `patients`, `portal`, `settings`, or `ops` which enables `dev=1`)
 
 ---
 
 ## What's Inside the Sandbox
 
-- **Cash-First ROI Overview:** Live `Booked Revenue`, `Recovered Revenue` (after-hours + waitlist), `No-Show Shield`, and `Ad-to-Booked Rate` with speed-to-lead reply latency (`11s reply`).
+- **Plain-English Front-Desk Overview:** `Booked Revenue`, `Recovered Revenue` (after-hours + waitlist), `Confirmed for Today`, and `Ad-to-Booked Rate` (`11s avg reply`), plus a simple `Unconfirmed / Confirmed` bookings list.
 - **Omnichannel AI Inbox:** Instagram DM, SMS, and Missed-Call-to-SMS threads with clinical contraindication auto-pause, human takeover handoff, and inline 1-tap booking confirmation cards.
-- **Schedule & Waitlist Auto-Backfill:** Multi-resource room/device locking, 1-click cancel/release to waitlist, ranked matching, and 15-minute SMS claim offers.
-- **Passwordless Booking Portal & QR Standee:** Zero-payment SMS OTP reservation lock, treatment-specific readiness checks, RN pre-screen safety routing, RFC 5545 `.ics` download, and a real ISO/IEC 18004 SVG QR encoder (preserves white-label link params).
-- **Ops & Governance:** Enforced `Owner / MD` vs `Front Desk` RBAC matrix, Global AI Kill-Switch, HITL approval queue, idempotency replay check, 503 retry simulation, and correlated 3-tier (`Write -> Read-Back Verify -> PII-Masked Audit Log`) trace inspector.
+- **Schedule & Waitlist Auto-Backfill:** Room/device locking, 1-click cancel & fill waitlist, ranked matching, and 15-minute SMS claim offers.
+- **Passwordless Booking Link & QR Standee:** Streamlined 3-step booking flow (`Treatment -> Date & Time -> Contact + Consent`), SMS verification, clinic-approved post-booking prep note, RFC 5545 `.ics` download, and a real ISO/IEC 18004 SVG QR encoder (preserves white-label link params safely).
+- **Technical Governance View (`?dev=1`):** Kept out of the everyday clinic workspace — shows enforced `Owner / MD` vs `Front Desk` RBAC matrix, Global AI Kill-Switch, HITL approval queue, idempotency replay check, 503 retry simulation, and correlated 3-tier (`Write -> Read-Back Verify -> PII-Masked Audit Log`) trace inspector for technical buyers and agency partners.
 
 ---
 

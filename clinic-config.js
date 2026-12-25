@@ -318,7 +318,7 @@
         providerId: 'prov-3',
         date: 'Today',
         timeSlot: '1:30 PM',
-        status: 'Checked In',
+        status: 'Confirmed',
         source: 'Portal',
         otpVerified: true,
         otpRef: 'OTP-5190',

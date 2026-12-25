@@ -510,7 +510,9 @@ button { cursor: pointer; }
   flex-direction: column;
   height: 100dvh;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
+  overflow-x: clip;
   background: var(--bg-canvas);
 }
 
@@ -728,11 +730,13 @@ button { cursor: pointer; }
 
 .page-wrap {
   max-width: 1440px;
+  width: 100%;
   margin: 0 auto;
   padding: 20px 24px 40px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  overflow-x: clip;
 }
 
 /* ---------- Generic Flat Cards & Pills ---------- */
@@ -2237,6 +2241,8 @@ button { cursor: pointer; }
 
 .portal-frame {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: 14px;
@@ -2253,6 +2259,8 @@ button { cursor: pointer; }
 
 .portal-frame.desktop .portal-desktop-grid {
   display: grid;
+  min-width: 0;
+  max-width: 100%;
   grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.35fr);
 }
 
@@ -2281,6 +2289,8 @@ button { cursor: pointer; }
 
 .portal-body {
   padding: 18px 20px 22px;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 16px;
