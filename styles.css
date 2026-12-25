@@ -365,6 +365,7 @@ button { cursor: pointer; }
   flex-shrink: 0;
 }
 
+.nav-item[hidden],
 .nav-badge[hidden] { display: none; }
 
 .nav-dot {
